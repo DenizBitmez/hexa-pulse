@@ -1,127 +1,101 @@
-  # Hexa-Pulse 
-  ### Enterprise-Grade High-Performance Messaging Infrastructure
-  
-  [![Java 21](https://img.shields.io/badge/Java-21-orange.svg)](https://www.oracle.com/java/technologies/javase/jdk21-archive-downloads.html)
-  [![Spring Boot 3.2](https://img.shields.io/badge/Spring_Boot-3.2-6DB33F.svg)](https://spring.io/projects/spring-boot)
-  [![Kubernetes](https://img.shields.io/badge/Kubernetes-Native-326CE5.svg)](https://kubernetes.io/)
-  [![Kafka](https://img.shields.io/badge/Apache_Kafka-Event--Driven-231F20.svg)](https://kafka.apache.org/)
-  [![Redis](https://img.shields.io/badge/Redis-Session_Sync-DC382D.svg)](https://redis.io/)
-  [![ElasticSearch](https://img.shields.io/badge/ElasticSearch-Full--Text_Search-005571.svg)](https://www.elastic.co/)
+# Hexa-Pulse
+
+### Distributed Event-Driven Messaging Infrastructure
+
+[![CI](https://github.com/DenizBitmez/hexa-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/DenizBitmez/hexa-pulse/actions/workflows/ci.yml)
+![Java 21](https://img.shields.io/badge/Java-21-orange.svg)
+![Spring Boot 3.2](https://img.shields.io/badge/Spring_Boot-3.2-6DB33F.svg)
+![gRPC](https://img.shields.io/badge/gRPC-Protobuf-244C5A.svg)
+![Apache Kafka](https://img.shields.io/badge/Apache_Kafka-Event--Driven-231F20.svg)
+![Redis](https://img.shields.io/badge/Redis-Session_Sync-DC382D.svg)
+![ElasticSearch](https://img.shields.io/badge/ElasticSearch-Full--Text_Search-005571.svg)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-Manifests-326CE5.svg)
 
 ---
 
 ## Overview
 
-**Hexa-Pulse** is a cutting-edge messaging platform designed to handle **tens of thousands of messages per second** with sub-millisecond latency. Built on a stateless microservices architecture, it leverages **Java 21's Virtual Threads** for massive concurrency and **End-to-End Encryption (End-to-End Encryption)** simulation to ensure absolute privacy.
-
-> [!IMPORTANT]
-> This project is designed for enterprise scalability, using Event-Driven Architecture (EDA) and non-blocking I/O (Netty/gRPC).
+**Hexa-Pulse** is a distributed messaging infrastructure built with a stateless microservices architecture on **Java 21** and **Spring Boot 3.2**. It combines **Java 21 Virtual Threads**, **gRPC/Protobuf**, **Netty non-blocking sockets**, **Apache Kafka**, **Redis**, and **ElasticSearch** to decouple message ingestion, real-time delivery, presence tracking, and full-text search.
 
 ---
 
 ## Architecture
 
-The system is composed of specialized microservices communicating via **gRPC** and **Kafka**.
-
 ```mermaid
 graph TD
-    User([User Client]) -- Socket (5222) --> Netty[Messaging Service]
-    User -- gRPC (9090) --> Gateway[Gateway Service]
-    Gateway -- Sync --> Auth[Auth Service]
-    Gateway -- Stream --> Kafka{Apache Kafka}
-    Kafka -- Push --> Netty
-    Kafka -- Index --> Search[Search Service]
-    Search -- Query --> ES[(ElasticSearch)]
-    Gateway & Netty -- Cache --> Redis[(Redis)]
+    User(["Client"]) -- "TCP Socket (5222)" --> Netty["Messaging Service (Netty)"]
+    User -- "gRPC (9090)" --> Gateway["Gateway Service (Virtual Threads)"]
+    Gateway -- "JWT Validation" --> Auth["Auth Service"]
+    Gateway -- "Publish Events" --> Kafka{"Apache Kafka"}
+    Kafka -- "Deliver" --> Netty
+    Kafka -- "Index" --> Search["Search Service"]
+    Search -- "Query" --> ES[("ElasticSearch")]
+    Gateway & Netty -- "Session / Presence" --> Redis[("Redis")]
 ```
 
 ### Core Services
 
-| Service | Technology | Role |
+| Service | Tech Stack | Responsibility |
 | :--- | :--- | :--- |
-| **Gateway** | Spring Boot, gRPC | Entry point for message ingestion & E2EE simulation. |
-| **Messaging** | Netty, Kafka | Manages persistent socket connections and real-time delivery. |
-| **Auth** | JWT, Redis | Stateless token-based authentication and session tracking. |
-| **Search** | ElasticSearch | High-speed full-text search over message history. |
+| **Gateway (`apps/gateway-service`)** | Spring Boot 3.2, gRPC/Protobuf, Virtual Threads, Kafka | High-concurrency gRPC ingestion, simulated E2EE layer, and Kafka event publishing. |
+| **Messaging (`apps/messaging-service`)** | Netty 4, Kafka Consumer, Redis | Manages persistent TCP/XMPP-style socket connections (`:5222`) and real-time message delivery. |
+| **Auth (`apps/auth-service`)** | Spring Boot, JJWT, Redis | Stateless JWT issuance and Redis-backed session/presence tracking. |
+| **Search (`apps/search-service`)** | Spring Boot, ElasticSearch, Kafka | Consumes message events asynchronously and provides full-text search APIs. |
 
 ---
 
-## Key Features
+## Infrastructure & Observability
 
-- **High Concurrency**: Powered by Java 21 **Virtual Threads** (Project Loom).
-- **End-to-End Privacy**: Simulated Signal Protocol layer for message obfuscation.
-- **Event-Driven**: Kafka-based asynchronous processing for elastic scalability.
-- **Real-time Discovery**: Redis-backed "Online/Offline" status management.
-- **Fault-Tolerant**: Self-healing microservices ready for Kubernetes.
+- **Local Orchestration:** `docker-compose.yml` and `docker-compose-dev.yml` for one-command multi-service startup.
+- **Kubernetes Manifests (`infra/k8s/`):** Namespace definitions, service deployments (`auth`, `gateway`, `messaging`, `search`, `kafka`, `redis`, `elasticsearch`), Ingress, and Horizontal Pod Autoscaler (`hpa.yaml`).
+- **Metrics & Monitoring (`infra/monitoring/`):** Spring Boot Actuator + Micrometer Prometheus endpoints scraped by pre-configured Prometheus and Grafana provisioning files.
 
 ---
 
 ## Getting Started
 
 ### Prerequisites
-
 - Docker & Docker Compose
-- Maven 3.9+
-- Python 3.x (to run the test client)
+- Java 21 (for local Maven builds)
+- Python 3.x (for the socket test client)
 
-### Setup & Launch
+### Run Locally with Docker Compose
+```bash
+git clone https://github.com/DenizBitmez/hexa-pulse.git
+cd hexa-pulse
+docker compose up --build -d
+docker ps
+```
 
-1. **Clone the repository**:
+### Verify Flows
+
+1. **Connect a Socket Client (Port `5222`):**
    ```bash
-   git clone https://github.com/DenizBitmez/hexa-pulse.git
-   cd hexa-pulse
+   python test_client.py
    ```
-
-2. **Start the Infrastructure**:
+2. **Request a JWT Token:**
    ```bash
-   docker-compose up --build -d
+   curl -X POST http://localhost:8081/auth/login \
+     -H "Content-Type: application/json" \
+     -d '{"userId": "sender123"}'
    ```
-
-3. **Verify Health**:
-   Wait for all services to show as `healthy`.
+3. **Search Indexed Messages:**
    ```bash
-   docker ps
+   curl "http://localhost:8082/search/messages?query=hello"
    ```
 
 ---
 
-## Testing the System
+## Roadmap
 
-### 1. Connect a Client
-The Messaging Service uses standard XMPP-like socket protocol on port `5222`.
-```bash
-python test_client.py
-```
-*The client will register as `deniz` and wait for incoming messages.*
-
-### 2. Simulate Authentication
-Login to get a JWT token:
-```bash
-curl -X POST http://localhost:8081/auth/login -H "Content-Type: application/json" -d '{"userId": "sender123"}'
-```
-
-### 3. Search History
-Full-text search over indexed messages:
-```bash
-curl "http://localhost:8082/search/messages?query=hello"
-```
-
----
-
-## Future Roadmap
-
-- [ ] **Kubernetes Production Cluster**: Migration path from Docker Compose.
-- [ ] **Istio Service Mesh**: mTLS and advanced traffic management.
-- [ ] **Prometheus & Grafana**: Real-time observability dashboards.
-- [ ] **Custom Netty Protocol**: Optimized binary serialization (Protobuf) over raw sockets.
+- [x] **Multi-Service CI Pipeline:** Automated parallel Maven & Protobuf builds via GitHub Actions.
+- [x] **Kubernetes Manifests & HPA:** Base cluster manifests under `infra/k8s/`.
+- [x] **Observability Setup:** Actuator, Prometheus scrape config, and Grafana datasource provisioning.
+- [ ] **Automated Integration Tests & Benchmarks:** Testcontainers suite and reproducible k6/JMeter throughput benchmarks.
+- [ ] **Istio Service Mesh:** mTLS and traffic policy configuration.
+- [ ] **Binary Socket Framing:** Custom Protobuf framing over raw Netty sockets.
 
 ---
 
 ## License
-This project is licensed under the Apache License 2.0 - see [LICENSE](LICENSE) for details.
-
----
-
-<div align="center">
-  Built with ❤️ for High-Performance Systems
-</div>
+Licensed under the Apache License 2.0 — see [LICENSE](LICENSE) for details.
