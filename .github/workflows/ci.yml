@@ -27,9 +27,8 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+          cache-dependency-path: apps/${{ matrix.service }}/pom.xml
 
       - name: Build ${{ matrix.service }}
         working-directory: apps/${{ matrix.service }}
-        run: |
-          chmod +x mvnw
-          ./mvnw -B package -DskipTests
+        run: mvn -B package -DskipTests
